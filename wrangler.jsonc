@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "berehfarm-feed-system",
+  "main": "src/index.js",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "farm_data",
+      "database_id": "วาง-DATABASE-ID-ของคุณที่นี่"
+    }
+  ]
+}
