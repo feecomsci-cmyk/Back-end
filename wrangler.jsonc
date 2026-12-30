@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "farm_data",
-      "database_id": "วาง-DATABASE-ID-ของคุณที่นี่"
+      "database_id": "feed_records"
     }
   ]
 }
