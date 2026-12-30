@@ -1,5 +1,23 @@
-const KG_PER_BASKET = 40;
+const TARE_KG_PER_BASKET = 3;
+const FEED_PRICE_PER_KG = 4.5;
 const WAGE_PER_BASKET = 10;
+
+function round2(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
+async function addColumnIfMissing(db, existingCols, columnName, columnDef) {
+  if (existingCols.has(columnName)) return false;
+  try {
+    await db.prepare(`ALTER TABLE feed_records ADD COLUMN ${columnName} ${columnDef}`).run();
+    return true;
+  } catch (err) {
+    if (!String(err?.message || "").toLowerCase().includes("duplicate column")) {
+      throw err;
+    }
+    return false;
+  }
+}
 
 async function ensureFeedRecordsTable(db) {
   await db
@@ -8,19 +26,60 @@ async function ensureFeedRecordsTable(db) {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         record_date TEXT NOT NULL,
         factory_name TEXT NOT NULL,
+        gross_weight_kg REAL NOT NULL DEFAULT 0,
         baskets INTEGER NOT NULL,
         weight_kg REAL NOT NULL,
+        feed_cost_baht REAL NOT NULL DEFAULT 0,
         wage_baht REAL NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `)
     .run();
+
+  // อัปเดตคอลัมน์ให้อัตโนมัติหากเป็นตารางเวอร์ชันเก่า เพื่อไม่ให้ข้อมูลเดิมหาย
+  const { results: tableInfo } = await db.prepare("PRAGMA table_info(feed_records)").all();
+  const existingCols = new Set((tableInfo || []).map((col) => col.name));
+
+  const addedGross = await addColumnIfMissing(
+    db,
+    existingCols,
+    "gross_weight_kg",
+    "REAL NOT NULL DEFAULT 0"
+  );
+  const addedFeedCost = await addColumnIfMissing(
+    db,
+    existingCols,
+    "feed_cost_baht",
+    "REAL NOT NULL DEFAULT 0"
+  );
+
+  // เติมค่าตั้งต้นให้ข้อมูลเก่าที่บันทึกไว้ก่อนเพิ่มคอลัมน์
+  if (addedGross) {
+    await db
+      .prepare(
+        "UPDATE feed_records SET gross_weight_kg = ROUND(weight_kg + (baskets * ?), 2) WHERE gross_weight_kg = 0 AND (weight_kg > 0 OR baskets > 0)"
+      )
+      .bind(TARE_KG_PER_BASKET)
+      .run();
+  }
+  if (addedFeedCost) {
+    await db
+      .prepare(
+        "UPDATE feed_records SET feed_cost_baht = ROUND(weight_kg * ?, 2) WHERE feed_cost_baht = 0 AND weight_kg > 0"
+      )
+      .bind(FEED_PRICE_PER_KG)
+      .run();
+  }
 }
 
 function parseAndValidateRecord(body) {
   const recordDate = typeof body?.record_date === "string" ? body.record_date.trim() : "";
   const factoryName = typeof body?.factory_name === "string" ? body.factory_name.trim() : "";
-  const baskets = Number(body?.baskets);
+  const grossWeightRaw = body?.gross_weight_kg;
+  const basketsRaw = body?.baskets;
+
+  const grossWeightKg = Number(grossWeightRaw);
+  const baskets = Number(basketsRaw);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(recordDate)) {
     return { error: "กรุณาระบุวันที่ให้ถูกต้อง (YYYY-MM-DD)" };
@@ -28,16 +87,39 @@ function parseAndValidateRecord(body) {
   if (!factoryName) {
     return { error: "กรุณาระบุชื่อโรงงาน" };
   }
-  if (!Number.isInteger(baskets) || baskets <= 0) {
-    return { error: "กรุณาระบุจำนวนเข่งเป็นจำนวนเต็มที่มากกว่า 0" };
+  if (
+    grossWeightRaw === undefined ||
+    grossWeightRaw === null ||
+    grossWeightRaw === "" ||
+    !Number.isFinite(grossWeightKg) ||
+    grossWeightKg < 0
+  ) {
+    return { error: "กรุณาระบุน้ำหนักชั่งรวม (กก.) ให้ถูกต้อง" };
   }
+  if (!Number.isInteger(baskets) || baskets <= 0) {
+    return { error: "กรุณาระบุจำนวนเข่ง (กะบะ) เป็นจำนวนเต็มที่มากกว่า 0" };
+  }
+
+  const tareWeightKg = round2(baskets * TARE_KG_PER_BASKET);
+  if (grossWeightKg < tareWeightKg) {
+    return {
+      error: `น้ำหนักชั่งรวม (${grossWeightKg} กก.) ต้องมากกว่าหรือเท่ากับน้ำหนักเข่ง (${baskets} × ${TARE_KG_PER_BASKET} = ${tareWeightKg} กก.)`,
+    };
+  }
+
+  const gross_weight_kg = round2(grossWeightKg);
+  const weight_kg = round2(gross_weight_kg - tareWeightKg);
+  const feed_cost_baht = round2(weight_kg * FEED_PRICE_PER_KG);
+  const wage_baht = round2(baskets * WAGE_PER_BASKET);
 
   return {
     record_date: recordDate,
     factory_name: factoryName,
+    gross_weight_kg,
     baskets,
-    weight_kg: baskets * KG_PER_BASKET,
-    wage_baht: baskets * WAGE_PER_BASKET,
+    weight_kg,
+    feed_cost_baht,
+    wage_baht,
   };
 }
 
@@ -70,10 +152,12 @@ export default {
       try {
         await ensureFeedRecordsTable(env.DB);
 
-        // 1. ดึงข้อมูลทั้งหมด (GET) พร้อมรองรับตัวกรอง month (YYYY-MM) และ factory
+        // 1. ดึงข้อมูลทั้งหมด (GET) รองรับตัวกรอง month, factory, start_date, end_date
         if (request.method === "GET") {
           const month = url.searchParams.get("month")?.trim() || "";
           const factory = url.searchParams.get("factory")?.trim() || "";
+          const startDate = url.searchParams.get("start_date")?.trim() || "";
+          const endDate = url.searchParams.get("end_date")?.trim() || "";
 
           const conditions = [];
           const params = [];
@@ -86,9 +170,31 @@ export default {
             conditions.push("factory_name = ?");
             params.push(factory);
           }
+          if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+            conditions.push("record_date >= ?");
+            params.push(startDate);
+          }
+          if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+            conditions.push("record_date <= ?");
+            params.push(endDate);
+          }
 
           const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-          const sql = `SELECT id, record_date, factory_name, baskets, weight_kg, wage_baht, created_at FROM feed_records ${whereClause} ORDER BY record_date DESC, id DESC`;
+          const sql = `
+            SELECT
+              id,
+              record_date,
+              factory_name,
+              gross_weight_kg,
+              baskets,
+              weight_kg,
+              feed_cost_baht,
+              wage_baht,
+              created_at
+            FROM feed_records
+            ${whereClause}
+            ORDER BY record_date DESC, id DESC
+          `;
           const stmt = params.length > 0 ? env.DB.prepare(sql).bind(...params) : env.DB.prepare(sql);
           const { results } = await stmt.all();
 
@@ -104,13 +210,17 @@ export default {
           }
 
           const result = await env.DB.prepare(
-            "INSERT INTO feed_records (record_date, factory_name, baskets, weight_kg, wage_baht) VALUES (?, ?, ?, ?, ?)"
+            `INSERT INTO feed_records
+              (record_date, factory_name, gross_weight_kg, baskets, weight_kg, feed_cost_baht, wage_baht)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
           )
             .bind(
               parsed.record_date,
               parsed.factory_name,
+              parsed.gross_weight_kg,
               parsed.baskets,
               parsed.weight_kg,
+              parsed.feed_cost_baht,
               parsed.wage_baht
             )
             .run();
@@ -132,7 +242,10 @@ export default {
           const body = await request.json();
           const id = extractRecordId(url, body?.id);
           if (!id) {
-            return Response.json({ success: false, error: "ไม่พบ ID ของรายการที่ต้องการแก้ไข" }, { status: 400 });
+            return Response.json(
+              { success: false, error: "ไม่พบ ID ของรายการที่ต้องการแก้ไข" },
+              { status: 400 }
+            );
           }
 
           const parsed = parseAndValidateRecord(body);
@@ -141,20 +254,27 @@ export default {
           }
 
           const result = await env.DB.prepare(
-            "UPDATE feed_records SET record_date = ?, factory_name = ?, baskets = ?, weight_kg = ?, wage_baht = ? WHERE id = ?"
+            `UPDATE feed_records
+             SET record_date = ?, factory_name = ?, gross_weight_kg = ?, baskets = ?, weight_kg = ?, feed_cost_baht = ?, wage_baht = ?
+             WHERE id = ?`
           )
             .bind(
               parsed.record_date,
               parsed.factory_name,
+              parsed.gross_weight_kg,
               parsed.baskets,
               parsed.weight_kg,
+              parsed.feed_cost_baht,
               parsed.wage_baht,
               id
             )
             .run();
 
           if ((result.meta?.changes ?? 0) === 0) {
-            return Response.json({ success: false, error: "ไม่พบรายการที่ต้องการแก้ไข" }, { status: 404 });
+            return Response.json(
+              { success: false, error: "ไม่พบรายการที่ต้องการแก้ไข" },
+              { status: 404 }
+            );
           }
 
           return Response.json({
@@ -167,12 +287,18 @@ export default {
         if (request.method === "DELETE") {
           const id = extractRecordId(url);
           if (!id) {
-            return Response.json({ success: false, error: "ไม่พบ ID ของรายการที่ต้องการลบ" }, { status: 400 });
+            return Response.json(
+              { success: false, error: "ไม่พบ ID ของรายการที่ต้องการลบ" },
+              { status: 400 }
+            );
           }
 
           const result = await env.DB.prepare("DELETE FROM feed_records WHERE id = ?").bind(id).run();
           if ((result.meta?.changes ?? 0) === 0) {
-            return Response.json({ success: false, error: "ไม่พบรายการที่ต้องการลบ" }, { status: 404 });
+            return Response.json(
+              { success: false, error: "ไม่พบรายการที่ต้องการลบ" },
+              { status: 404 }
+            );
           }
 
           return Response.json({ success: true });
