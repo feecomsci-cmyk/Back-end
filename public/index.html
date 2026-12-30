@@ -2,197 +2,1117 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกและสรุปยอด</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="บันทึกอาหารปลา">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%230f766e%22/><text y=%22.9em%22 x=%2210%22 font-size=%2274%22>🐟</text></svg>">
+  <title>ระบบบันทึกซื้ออาหารปลาและค่าแรง</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #f3f4f6; margin: 0; padding: 16px; color: #1f2937; }
-    .container { max-width: 800px; margin: 0 auto; }
-    .card { background: #ffffff; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    h2 { margin-top: 0; font-size: 1.25rem; color: #111827; }
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
-    label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 4px; }
-    input { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; }
-    button { background: #16a34a; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; width: 100%; margin-top: 12px; }
-    button:hover { background: #15803d; }
-    .btn-del { background: #ef4444; padding: 6px 10px; font-size: 0.8rem; width: auto; margin: 0; }
-    .summary-box { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-    .badge { background: #dcfce7; color: #166534; padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
-    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e5e7eb; }
-    th { background: #f9fafb; font-weight: 600; }
-    .text-right { text-align: right; }
+    :root {
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #ccfbf1;
+      --primary-text: #134e4a;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px 14px 48px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .app-header {
+      background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+      color: #ffffff;
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 18px rgba(15, 118, 110, 0.22);
+    }
+
+    .app-header h1 {
+      margin: 0 0 6px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-header p {
+      margin: 0;
+      font-size: 0.9rem;
+      opacity: 0.92;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .card.editing {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      color: var(--text);
+    }
+
+    .edit-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .edit-banner.active {
+      display: flex;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #ffffff;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+    }
+
+    .calc-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+    }
+
+    .calc-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .calc-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .calc-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--primary-text);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s, opacity 0.15s;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-warning {
+      background: #d97706;
+      color: #ffffff;
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      background: #b45309;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #cbd5e1;
+    }
+
+    .btn-export {
+      background: #15803d;
+      color: #ffffff;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-export:hover:not(:disabled) {
+      background: #166534;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
+    .btn-edit {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .btn-edit:hover {
+      background: #fde68a;
+    }
+
+    .btn-del {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-del:hover {
+      background: #fecaca;
+    }
+
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .filter-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-baskets {
+      background: var(--accent-soft);
+      color: #075985;
+    }
+
+    .kpi-weight {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    .kpi-wage {
+      background: var(--amber-soft);
+      color: #92400e;
+    }
+
+    .kpi-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      opacity: 0.8;
+    }
+
+    .tabs {
+      display: inline-flex;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      border-radius: 8px;
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      min-width: 560px;
+    }
+
+    th,
+    td {
+      padding: 10px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #475569;
+      font-size: 0.84rem;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    tr.clickable {
+      cursor: pointer;
+    }
+
+    tr.clickable:hover {
+      background: #f0fdfa;
+    }
+
+    .text-right {
+      text-align: right;
+    }
+
+    .actions-cell {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .muted-pill {
+      display: inline-block;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 12px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 999;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .toast.error {
+      background: var(--danger);
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- ฟอร์มบันทึกข้อมูล -->
-    <div class="card">
-      <h2>📝 บันทึกข้อมูลใหม่</h2>
-      <form id="recordForm">
+    <header class="app-header">
+      <h1>🐟 ระบบบันทึกซื้ออาหารปลาและค่าแรง</h1>
+      <p>อัตราคำนวณอัตโนมัติ: 1 เข่ง = 40 กก. &bull; ค่าแรง 10 บาท/เข่ง</p>
+    </header>
+
+    <!-- ฟอร์มบันทึก / แก้ไขข้อมูล -->
+    <section class="card" id="formCard">
+      <div class="card-header">
+        <h2 id="formTitle">📝 บันทึกข้อมูลการซื้ออาหารปลา</h2>
+      </div>
+
+      <div id="editBanner" class="edit-banner">
+        <span id="editBannerText">กำลังแก้ไขรายการ</span>
+        <button type="button" class="btn-secondary btn-sm" id="cancelEditBannerBtn">ยกเลิก</button>
+      </div>
+
+      <form id="feedForm">
+        <input type="hidden" id="editingId" value="">
         <div class="form-grid">
           <div>
-            <label>วันที่</label>
+            <label for="record_date">วันที่</label>
             <input type="date" id="record_date" required>
           </div>
           <div>
-            <label>ชื่อ (เช่น โกะ, โกะ 1)</label>
-            <input type="text" id="person_name" placeholder="ระบุชื่อ" required>
+            <label for="factory_name">ชื่อโรงงาน</label>
+            <input type="text" id="factory_name" list="factorySuggestions" placeholder="เช่น โรงงาน A, แพปลา..." autocomplete="off" required>
+            <datalist id="factorySuggestions"></datalist>
           </div>
           <div>
-            <label>รายละเอียด / หมายเหตุจากแชต</label>
-            <input type="text" id="detail" placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)">
-          </div>
-          <div>
-            <label>จำนวนเงิน / ยอดรวม</label>
-            <input type="number" step="any" id="amount" placeholder="0.00" required>
+            <label for="baskets">จำนวน (เข่ง)</label>
+            <input type="number" id="baskets" min="1" step="1" inputmode="numeric" placeholder="0" required>
           </div>
         </div>
-        <button type="submit" id="submitBtn">บันทึกข้อมูล</button>
+
+        <div class="calc-preview" aria-live="polite">
+          <div class="calc-item">
+            <span class="calc-label">น้ำหนักอาหารปลา (40 กก./เข่ง)</span>
+            <span class="calc-value" id="previewWeight">0 กก.</span>
+          </div>
+          <div class="calc-item">
+            <span class="calc-label">ค่าแรงคนงาน (10 บาท/เข่ง)</span>
+            <span class="calc-value" id="previewWage">0 บาท</span>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="submitBtn" class="btn-primary">บันทึกข้อมูล</button>
+          <button type="button" id="cancelEditBtn" class="btn-secondary" style="display: none;">ยกเลิกการแก้ไข</button>
+        </div>
       </form>
-    </div>
+    </section>
 
-    <!-- สรุปยอดแยกตามรายชื่อ -->
-    <div class="card">
-      <h2>📊 สรุปยอดรวมแยกตามชื่อ</h2>
-      <div id="summaryContainer" class="summary-box">กำลังโหลดข้อมูล...</div>
-    </div>
+    <!-- ตัวกรองและสรุปยอด -->
+    <section class="card">
+      <div class="card-header">
+        <h2>📊 สรุปยอดรวม</h2>
+        <span class="muted-pill" id="activeFilterLabel">แสดงข้อมูลทั้งหมด</span>
+      </div>
 
-    <!-- ตารางรายการทั้งหมด -->
-    <div class="card">
-      <h2>📋 รายการบันทึกทั้งหมด</h2>
-      <div style="overflow-x: auto;">
+      <div class="filter-bar">
+        <div>
+          <label for="filterMonth">กรองตามเดือน</label>
+          <select id="filterMonth">
+            <option value="">ทุกเดือน</option>
+          </select>
+        </div>
+        <div>
+          <label for="filterFactory">กรองตามโรงงาน</label>
+          <select id="filterFactory">
+            <option value="">ทุกโรงงาน</option>
+          </select>
+        </div>
+        <div>
+          <button type="button" class="btn-secondary" id="resetFilterBtn">ล้างตัวกรอง</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-baskets">
+          <span class="kpi-title">จำนวนเข่งรวม</span>
+          <span class="kpi-value" id="kpiBaskets">0 เข่ง</span>
+          <span class="kpi-sub" id="kpiCount">0 รายการ</span>
+        </div>
+        <div class="kpi-card kpi-weight">
+          <span class="kpi-title">น้ำหนักอาหารปลารวม</span>
+          <span class="kpi-value" id="kpiWeight">0 กก.</span>
+          <span class="kpi-sub" id="kpiTons">0.00 ตัน</span>
+        </div>
+        <div class="kpi-card kpi-wage">
+          <span class="kpi-title">ค่าแรงรวมทั้งหมด</span>
+          <span class="kpi-value" id="kpiWage">0 บาท</span>
+          <span class="kpi-sub">คำนวณ 10 บาท/เข่ง</span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tabMonthly" role="tab" aria-selected="true">สรุปรายเดือน</button>
+        <button type="button" class="tab-btn" id="tabFactory" role="tab" aria-selected="false">สรุปแยกตามโรงงาน</button>
+      </div>
+
+      <div class="table-wrap">
+        <table id="summaryTable">
+          <thead>
+            <tr>
+              <th id="summaryGroupCol">เดือน</th>
+              <th class="text-right">จำนวนครั้ง</th>
+              <th class="text-right">เข่งรวม</th>
+              <th class="text-right">น้ำหนัก (กก.)</th>
+              <th class="text-right">ค่าแรง (บาท)</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody">
+            <tr><td colspan="5" class="empty-state">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ตารางรายการทั้งหมด + ส่งออก CSV -->
+    <section class="card">
+      <div class="card-header">
+        <h2>📋 รายการบันทึกทั้งหมด <span class="muted-pill" id="recordCountBadge">0 รายการ</span></h2>
+        <button type="button" class="btn-export" id="exportCsvBtn">📥 ส่งออก CSV / Excel</button>
+      </div>
+
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>วันที่</th>
-              <th>ชื่อ</th>
-              <th>รายละเอียด</th>
-              <th class="text-right">ยอด</th>
+              <th>ชื่อโรงงาน</th>
+              <th class="text-right">จำนวน (เข่ง)</th>
+              <th class="text-right">น้ำหนัก (กก.)</th>
+              <th class="text-right">ค่าแรง (บาท)</th>
               <th class="text-right">จัดการ</th>
             </tr>
           </thead>
-          <tbody id="tableBody">
-            <tr><td colspan="5" style="text-align:center;">กำลังโหลด...</td></tr>
+          <tbody id="recordsTableBody">
+            <tr><td colspan="6" class="empty-state">กำลังโหลดข้อมูล...</td></tr>
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   </div>
 
-  <script>
-    // ตั้งค่าวันที่เริ่มต้นเป็นวันนี้
-    document.getElementById("record_date").valueAsDate = new Date();
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    // โหลดข้อมูลจาก API
+  <script>
+    const API_URL = "/api/feed-records";
+    const KG_PER_BASKET = 40;
+    const WAGE_PER_BASKET = 10;
+
+    const THAI_MONTHS_SHORT = [
+      "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+      "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+    ];
+
+    let allRecords = [];
+    let currentSummaryTab = "monthly"; // "monthly" | "factory"
+    let toastTimer = null;
+
+    // ฟังก์ชันช่วยจัดรูปแบบและป้องกัน XSS
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getLocalTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatNumber(val) {
+      return Number(val || 0).toLocaleString("th-TH");
+    }
+
+    function formatThaiMonth(ym) {
+      const match = /^(\d{4})-(\d{2})$/.exec(ym);
+      if (!match) return ym;
+      const yearBe = Number(match[1]) + 543;
+      const monthIdx = Number(match[2]) - 1;
+      return `${THAI_MONTHS_SHORT[monthIdx] || match[2]} ${yearBe}`;
+    }
+
+    function formatThaiDate(ymd) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+      if (!match) return ymd;
+      const yearBe = Number(match[1]) + 543;
+      const monthIdx = Number(match[2]) - 1;
+      const day = Number(match[3]);
+      return `${day} ${THAI_MONTHS_SHORT[monthIdx] || match[2]} ${yearBe}`;
+    }
+
+    function showToast(message, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = message;
+      el.className = `toast show${isError ? " error" : ""}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.className = "toast";
+      }, 2800);
+    }
+
+    // คำนวณตัวอย่างน้ำหนักและค่าแรงแบบเรียลไทม์
+    function updateCalcPreview() {
+      const baskets = Math.max(0, Math.floor(Number(document.getElementById("baskets").value) || 0));
+      document.getElementById("previewWeight").textContent = `${formatNumber(baskets * KG_PER_BASKET)} กก.`;
+      document.getElementById("previewWage").textContent = `${formatNumber(baskets * WAGE_PER_BASKET)} บาท`;
+    }
+
+    // โหลดข้อมูลทั้งหมดจาก Cloudflare D1
     async function loadRecords() {
       try {
-        const res = await fetch("/api/records");
+        const res = await fetch(API_URL);
         const json = await res.json();
-        if (!json.success) throw new Error(json.error);
-
-        const records = json.data;
-        renderSummary(records);
-        renderTable(records);
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "ไม่สามารถโหลดข้อมูลได้");
+        }
+        allRecords = Array.isArray(json.data) ? json.data : [];
+        populateFiltersAndSuggestions();
+        renderAll();
       } catch (err) {
-        alert("โหลดข้อมูลไม่สำเร็จ: " + err.message);
+        showToast("โหลดข้อมูลไม่สำเร็จ: " + err.message, true);
+        document.getElementById("recordsTableBody").innerHTML =
+          `<tr><td colspan="6" class="empty-state">เกิดข้อผิดพลาด: ${escapeHtml(err.message)}</td></tr>`;
+        document.getElementById("summaryTableBody").innerHTML =
+          `<tr><td colspan="5" class="empty-state">ไม่สามารถแสดงสรุปยอดได้</td></tr>`;
       }
     }
 
-    // คำนวณและแสดงยอดรวมแยกตามชื่อ
-    function renderSummary(records) {
-      const totals = {};
-      let grandTotal = 0;
+    // เติมตัวเลือกเดือน โรงงาน และ datalist แนะนำชื่อโรงงาน
+    function populateFiltersAndSuggestions() {
+      const monthSelect = document.getElementById("filterMonth");
+      const factorySelect = document.getElementById("filterFactory");
+      const datalist = document.getElementById("factorySuggestions");
 
-      records.forEach(item => {
-        const name = item.person_name;
-        const val = Number(item.amount) || 0;
-        totals[name] = (totals[name] || 0) + val;
-        grandTotal += val;
+      const prevMonth = monthSelect.value;
+      const prevFactory = factorySelect.value;
+
+      const months = Array.from(
+        new Set(allRecords.map((r) => String(r.record_date || "").slice(0, 7)).filter((m) => /^\d{4}-\d{2}$/.test(m)))
+      ).sort((a, b) => b.localeCompare(a));
+
+      const factories = Array.from(
+        new Set(allRecords.map((r) => String(r.factory_name || "").trim()).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b, "th"));
+
+      monthSelect.innerHTML =
+        `<option value="">ทุกเดือน</option>` +
+        months.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(formatThaiMonth(m))} (${escapeHtml(m)})</option>`).join("");
+
+      factorySelect.innerHTML =
+        `<option value="">ทุกโรงงาน</option>` +
+        factories.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
+
+      datalist.innerHTML = factories.map((f) => `<option value="${escapeHtml(f)}"></option>`).join("");
+
+      if (months.includes(prevMonth)) monthSelect.value = prevMonth;
+      if (factories.includes(prevFactory)) factorySelect.value = prevFactory;
+    }
+
+    function getFilteredRecords() {
+      const selectedMonth = document.getElementById("filterMonth").value;
+      const selectedFactory = document.getElementById("filterFactory").value;
+
+      return allRecords.filter((item) => {
+        if (selectedMonth && !String(item.record_date || "").startsWith(selectedMonth)) {
+          return false;
+        }
+        if (selectedFactory && item.factory_name !== selectedFactory) {
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAll() {
+      const selectedMonth = document.getElementById("filterMonth").value;
+      const selectedFactory = document.getElementById("filterFactory").value;
+      const filtered = getFilteredRecords();
+
+      // ป้ายแสดงตัวกรองที่ใช้งานอยู่
+      const filterParts = [];
+      if (selectedMonth) filterParts.push(`เดือน ${formatThaiMonth(selectedMonth)}`);
+      if (selectedFactory) filterParts.push(`โรงงาน ${selectedFactory}`);
+      document.getElementById("activeFilterLabel").textContent =
+        filterParts.length > 0 ? filterParts.join(" • ") : "แสดงข้อมูลทั้งหมด";
+
+      renderKpis(filtered);
+      renderSummaryTable();
+      renderRecordsTable(filtered);
+    }
+
+    function renderKpis(records) {
+      const totalBaskets = records.reduce((sum, r) => sum + (Number(r.baskets) || 0), 0);
+      const totalWeight = records.reduce((sum, r) => sum + (Number(r.weight_kg) || 0), 0);
+      const totalWage = records.reduce((sum, r) => sum + (Number(r.wage_baht) || 0), 0);
+
+      document.getElementById("kpiBaskets").textContent = `${formatNumber(totalBaskets)} เข่ง`;
+      document.getElementById("kpiCount").textContent = `${formatNumber(records.length)} รายการ`;
+      document.getElementById("kpiWeight").textContent = `${formatNumber(totalWeight)} กก.`;
+      document.getElementById("kpiTons").textContent = `${(totalWeight / 1000).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ตัน`;
+      document.getElementById("kpiWage").textContent = `${formatNumber(totalWage)} บาท`;
+    }
+
+    function renderSummaryTable() {
+      const selectedMonth = document.getElementById("filterMonth").value;
+      const selectedFactory = document.getElementById("filterFactory").value;
+      const tbody = document.getElementById("summaryTableBody");
+      const groupCol = document.getElementById("summaryGroupCol");
+
+      // ถ้าดูสรุปรายเดือน ให้กรองตามโรงงานที่เลือก (ถ้ามี)
+      // ถ้าดูสรุปตามโรงงาน ให้กรองตามเดือนที่เลือก (ถ้ามี)
+      const source = allRecords.filter((item) => {
+        if (currentSummaryTab === "monthly") {
+          return !selectedFactory || item.factory_name === selectedFactory;
+        }
+        return !selectedMonth || String(item.record_date || "").startsWith(selectedMonth);
       });
 
-      const container = document.getElementById("summaryContainer");
-      if (records.length === 0) {
-        container.innerHTML = "<span>ยังไม่มีข้อมูล</span>";
+      groupCol.textContent = currentSummaryTab === "monthly" ? "เดือน (คลิกเพื่อกรอง)" : "โรงงาน (คลิกเพื่อกรอง)";
+
+      if (source.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty-state">ยังไม่มีข้อมูลสำหรับสรุปยอด</td></tr>`;
         return;
       }
 
-      let html = `<div class="badge" style="background:#dbeafe; color:#1e40af;">รวมทั้งหมด: ${grandTotal.toLocaleString()}</div>`;
-      for (const [name, sum] of Object.entries(totals)) {
-        html += `<div class="badge">${name}: ${sum.toLocaleString()}</div>`;
+      const map = new Map();
+      for (const r of source) {
+        const key =
+          currentSummaryTab === "monthly"
+            ? String(r.record_date || "").slice(0, 7) || "ไม่ระบุเดือน"
+            : String(r.factory_name || "").trim() || "ไม่ระบุโรงงาน";
+
+        if (!map.has(key)) {
+          map.set(key, { key, count: 0, baskets: 0, weight_kg: 0, wage_baht: 0 });
+        }
+        const agg = map.get(key);
+        agg.count += 1;
+        agg.baskets += Number(r.baskets) || 0;
+        agg.weight_kg += Number(r.weight_kg) || 0;
+        agg.wage_baht += Number(r.wage_baht) || 0;
       }
-      container.innerHTML = html;
+
+      const rows = Array.from(map.values()).sort((a, b) => {
+        if (currentSummaryTab === "monthly") {
+          return b.key.localeCompare(a.key);
+        }
+        return b.baskets - a.baskets || a.key.localeCompare(b.key, "th");
+      });
+
+      tbody.innerHTML = rows
+        .map((row) => {
+          const displayLabel =
+            currentSummaryTab === "monthly" ? formatThaiMonth(row.key) : row.key;
+          const isSelected =
+            (currentSummaryTab === "monthly" && selectedMonth === row.key) ||
+            (currentSummaryTab === "factory" && selectedFactory === row.key);
+          const styleAttr = isSelected ? ' style="background:#f0fdfa; font-weight:700;"' : "";
+          return `
+            <tr class="clickable" data-group-key="${escapeHtml(row.key)}"${styleAttr}>
+              <td><strong>${escapeHtml(displayLabel)}</strong></td>
+              <td class="text-right">${formatNumber(row.count)}</td>
+              <td class="text-right">${formatNumber(row.baskets)}</td>
+              <td class="text-right">${formatNumber(row.weight_kg)}</td>
+              <td class="text-right">${formatNumber(row.wage_baht)}</td>
+            </tr>
+          `;
+        })
+        .join("");
     }
 
-    // แสดงตารางรายการ
-    function renderTable(records) {
-      const tbody = document.getElementById("tableBody");
+    function renderRecordsTable(records) {
+      const tbody = document.getElementById("recordsTableBody");
+      document.getElementById("recordCountBadge").textContent = `${formatNumber(records.length)} รายการ`;
+
       if (records.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">ยังไม่มีรายการบันทึก</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">ไม่พบรายการบันทึก</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = records.map(item => `
-        <tr>
-          <td>${item.record_date}</td>
-          <td><strong>${item.person_name}</strong></td>
-          <td>${item.detail}</td>
-          <td class="text-right">${Number(item.amount).toLocaleString()}</td>
-          <td class="text-right">
-            <button class="btn-del" onclick="deleteRecord(${item.id})">ลบ</button>
-          </td>
-        </tr>
-      `).join("");
+      tbody.innerHTML = records
+        .map(
+          (item) => `
+          <tr>
+            <td>${escapeHtml(formatThaiDate(item.record_date))}</td>
+            <td><strong>${escapeHtml(item.factory_name)}</strong></td>
+            <td class="text-right">${formatNumber(item.baskets)}</td>
+            <td class="text-right">${formatNumber(item.weight_kg)}</td>
+            <td class="text-right">${formatNumber(item.wage_baht)}</td>
+            <td class="text-right">
+              <div class="actions-cell">
+                <button type="button" class="btn-sm btn-edit" data-action="edit" data-id="${item.id}">แก้ไข</button>
+                <button type="button" class="btn-sm btn-del" data-action="delete" data-id="${item.id}">ลบ</button>
+              </div>
+            </td>
+          </tr>
+        `
+        )
+        .join("");
     }
 
-    // บันทึกข้อมูลเมื่อกดปุ่ม
-    document.getElementById("recordForm").addEventListener("submit", async (e) => {
+    // เข้าสู่โหมดแก้ไข
+    function startEdit(id) {
+      const item = allRecords.find((r) => Number(r.id) === Number(id));
+      if (!item) return;
+
+      document.getElementById("editingId").value = item.id;
+      document.getElementById("record_date").value = item.record_date;
+      document.getElementById("factory_name").value = item.factory_name;
+      document.getElementById("baskets").value = item.baskets;
+      updateCalcPreview();
+
+      document.getElementById("formCard").classList.add("editing");
+      document.getElementById("formTitle").textContent = "✏️ แก้ไขข้อมูลการซื้ออาหารปลา";
+      document.getElementById("editBannerText").textContent =
+        `กำลังแก้ไขรายการวันที่ ${formatThaiDate(item.record_date)} (${item.factory_name})`;
+      document.getElementById("editBanner").classList.add("active");
+
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.textContent = "บันทึกการแก้ไข";
+      submitBtn.className = "btn-warning";
+      document.getElementById("cancelEditBtn").style.display = "inline-block";
+
+      document.getElementById("formCard").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("baskets").focus();
+    }
+
+    // ออกจากโหมดแก้ไข
+    function cancelEdit(resetInputs = true) {
+      document.getElementById("editingId").value = "";
+      document.getElementById("formCard").classList.remove("editing");
+      document.getElementById("formTitle").textContent = "📝 บันทึกข้อมูลการซื้ออาหารปลา";
+      document.getElementById("editBanner").classList.remove("active");
+
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.textContent = "บันทึกข้อมูล";
+      submitBtn.className = "btn-primary";
+      document.getElementById("cancelEditBtn").style.display = "none";
+
+      if (resetInputs) {
+        document.getElementById("record_date").value = getLocalTodayIso();
+        document.getElementById("factory_name").value = "";
+        document.getElementById("baskets").value = "";
+        updateCalcPreview();
+      }
+    }
+
+    // บันทึกใหม่หรืออัปเดตรายการ
+    async function handleFormSubmit(e) {
       e.preventDefault();
-      const btn = document.getElementById("submitBtn");
-      btn.disabled = true;
-      btn.textContent = "กำลังบันทึก...";
+      const editingId = document.getElementById("editingId").value;
+      const record_date = document.getElementById("record_date").value;
+      const factory_name = document.getElementById("factory_name").value.trim();
+      const baskets = Number(document.getElementById("baskets").value);
 
-      const payload = {
-        record_date: document.getElementById("record_date").value,
-        person_name: document.getElementById("person_name").value,
-        detail: document.getElementById("detail").value,
-        amount: document.getElementById("amount").value
-      };
+      if (!record_date || !factory_name || !Number.isInteger(baskets) || baskets <= 0) {
+        showToast("กรุณากรอกข้อมูลให้ครบและระบุจำนวนเข่งเป็นจำนวนเต็มมากกว่า 0", true);
+        return;
+      }
+
+      const submitBtn = document.getElementById("submitBtn");
+      const prevLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = editingId ? "กำลังบันทึกการแก้ไข..." : "กำลังบันทึก...";
 
       try {
-        const res = await fetch("/api/records", {
-          method: "POST",
+        const isEdit = Boolean(editingId);
+        const endpoint = isEdit ? `${API_URL}/${editingId}` : API_URL;
+        const res = await fetch(endpoint, {
+          method: isEdit ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ id: editingId ? Number(editingId) : undefined, record_date, factory_name, baskets }),
         });
         const json = await res.json();
-        if (!json.success) throw new Error(json.error);
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "บันทึกข้อมูลไม่สำเร็จ");
+        }
 
-        document.getElementById("detail").value = "";
-        document.getElementById("amount").value = "";
+        if (isEdit) {
+          cancelEdit(true);
+          showToast("บันทึกการแก้ไขเรียบร้อยแล้ว");
+        } else {
+          document.getElementById("baskets").value = "";
+          updateCalcPreview();
+          showToast("บันทึกข้อมูลเรียบร้อยแล้ว");
+        }
+
         await loadRecords();
       } catch (err) {
-        alert("บันทึกไม่สำเร็จ: " + err.message);
+        showToast(err.message, true);
       } finally {
-        btn.disabled = false;
-        btn.textContent = "บันทึกข้อมูล";
-      }
-    });
-
-    // ลบข้อมูล
-    async function deleteRecord(id) {
-      if (!confirm("ต้องการลบรายการนี้ใช่หรือไม่?")) return;
-      try {
-        const res = await fetch(`/api/records?id=${id}`, { method: "DELETE" });
-        const json = await res.json();
-        if (!json.success) throw new Error(json.error);
-        await loadRecords();
-      } catch (err) {
-        alert("ลบไม่สำเร็จ: " + err.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = document.getElementById("editingId").value ? "บันทึกการแก้ไข" : "บันทึกข้อมูล";
       }
     }
 
+    // ลบรายการ
+    async function deleteRecord(id) {
+      const item = allRecords.find((r) => Number(r.id) === Number(id));
+      const detail = item
+        ? `\nวันที่: ${formatThaiDate(item.record_date)}\nโรงงาน: ${item.factory_name}\nจำนวน: ${formatNumber(item.baskets)} เข่ง`
+        : "";
+      if (!confirm(`ต้องการลบรายการนี้ใช่หรือไม่?${detail}`)) return;
+
+      try {
+        const res = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || "ลบข้อมูลไม่สำเร็จ");
+        }
+
+        if (String(document.getElementById("editingId").value) === String(id)) {
+          cancelEdit(true);
+        }
+
+        showToast("ลบรายการเรียบร้อยแล้ว");
+        await loadRecords();
+      } catch (err) {
+        showToast("ลบไม่สำเร็จ: " + err.message, true);
+      }
+    }
+
+    // ส่งออก CSV สำหรับเปิดใน Excel (ใส่ UTF-8 BOM เพื่อไม่ให้ภาษาไทยเพี้ยน)
+    function escapeCsvCell(value, guardFormula = false) {
+      let text = String(value ?? "");
+      if (guardFormula && /^[=+\-@\t\r]/.test(text)) {
+        text = `'${text}`;
+      }
+      if (/[",\n\r]/.test(text)) {
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+      return text;
+    }
+
+    function exportToCsv() {
+      const records = getFilteredRecords();
+      if (records.length === 0) {
+        showToast("ไม่มีข้อมูลสำหรับส่งออก", true);
+        return;
+      }
+
+      const headers = ["วันที่", "ชื่อโรงงาน", "จำนวนเข่ง", "น้ำหนัก (กก.)", "ค่าแรง (บาท)"];
+      const rows = records.map((r) => [
+        escapeCsvCell(r.record_date),
+        escapeCsvCell(r.factory_name, true),
+        escapeCsvCell(r.baskets),
+        escapeCsvCell(r.weight_kg),
+        escapeCsvCell(r.wage_baht),
+      ]);
+
+      const totalBaskets = records.reduce((s, r) => s + (Number(r.baskets) || 0), 0);
+      const totalWeight = records.reduce((s, r) => s + (Number(r.weight_kg) || 0), 0);
+      const totalWage = records.reduce((s, r) => s + (Number(r.wage_baht) || 0), 0);
+
+      rows.push(["รวมทั้งหมด", "", totalBaskets, totalWeight, totalWage]);
+
+      const csvContent =
+        "\uFEFF" + [headers.join(","), ...rows.map((row) => row.join(","))].join("\r\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+
+      const month = document.getElementById("filterMonth").value || "all";
+      const factory = document.getElementById("filterFactory").value;
+      const safeFactory = factory ? `-${factory.replace(/[^\u0E00-\u0E7Fa-zA-Z0-9_-]+/g, "_")}` : "";
+      const filename = `feed-records-${month}${safeFactory}.csv`;
+
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`ส่งออกไฟล์ ${filename} เรียบร้อยแล้ว`);
+    }
+
+    // Event listeners
+    document.getElementById("record_date").value = getLocalTodayIso();
+    document.getElementById("baskets").addEventListener("input", updateCalcPreview);
+    document.getElementById("feedForm").addEventListener("submit", handleFormSubmit);
+    document.getElementById("cancelEditBtn").addEventListener("click", () => cancelEdit(true));
+    document.getElementById("cancelEditBannerBtn").addEventListener("click", () => cancelEdit(true));
+    document.getElementById("filterMonth").addEventListener("change", renderAll);
+    document.getElementById("filterFactory").addEventListener("change", renderAll);
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      document.getElementById("filterMonth").value = "";
+      document.getElementById("filterFactory").value = "";
+      renderAll();
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", exportToCsv);
+
+    document.getElementById("tabMonthly").addEventListener("click", () => {
+      currentSummaryTab = "monthly";
+      document.getElementById("tabMonthly").classList.add("active");
+      document.getElementById("tabMonthly").setAttribute("aria-selected", "true");
+      document.getElementById("tabFactory").classList.remove("active");
+      document.getElementById("tabFactory").setAttribute("aria-selected", "false");
+      renderSummaryTable();
+    });
+
+    document.getElementById("tabFactory").addEventListener("click", () => {
+      currentSummaryTab = "factory";
+      document.getElementById("tabFactory").classList.add("active");
+      document.getElementById("tabFactory").setAttribute("aria-selected", "true");
+      document.getElementById("tabMonthly").classList.remove("active");
+      document.getElementById("tabMonthly").setAttribute("aria-selected", "false");
+      renderSummaryTable();
+    });
+
+    // คลิกแถวสรุปเพื่อกรองทันที
+    document.getElementById("summaryTableBody").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-group-key]");
+      if (!tr) return;
+      const key = tr.getAttribute("data-group-key");
+      if (currentSummaryTab === "monthly") {
+        const sel = document.getElementById("filterMonth");
+        sel.value = sel.value === key ? "" : key;
+      } else {
+        const sel = document.getElementById("filterFactory");
+        sel.value = sel.value === key ? "" : key;
+      }
+      renderAll();
+    });
+
+    // จัดการปุ่มแก้ไขและลบในตารางรายการ
+    document.getElementById("recordsTableBody").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.getAttribute("data-id");
+      const action = btn.getAttribute("data-action");
+      if (action === "edit") startEdit(id);
+      if (action === "delete") deleteRecord(id);
+    });
+
+    updateCalcPreview();
     loadRecords();
   </script>
 </body>
