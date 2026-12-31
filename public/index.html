@@ -1037,8 +1037,8 @@
 
       const hasGross = grossRaw !== "";
       const hasTare = tareRaw !== "";
-      const grossPerBasket = hasGross ? Number(grossRaw) : 0;
-      const tarePerBasket = hasTare ? Number(tareRaw) : DEFAULT_TARE_KG_PER_BASKET;
+      const grossPerBasket = parseFloat(grossRaw) || 0;
+      const tarePerBasket = hasTare ? parseFloat(tareRaw) : DEFAULT_TARE_KG_PER_BASKET;
       const basketsVal = basketsRaw === "" ? 0 : Math.max(0, Math.floor(Number(basketsRaw) || 0));
 
       const previewBox = document.getElementById("calcPreviewBox");
@@ -1068,12 +1068,12 @@
       perBasketLabelEl.textContent = `สุทธิต่อเข่ง (หักเข่งเปล่า ${formatKg(tarePerBasket)} กก.)`;
 
       if (hasGross && grossPerBasket < tarePerBasket) {
-        const netPerBasket = round2(grossPerBasket - tarePerBasket);
+        const netPerBasket = Math.max(0, round2(grossPerBasket - tarePerBasket));
         previewBox.classList.add("invalid");
         perBasketEl.className = "calc-value error";
         perBasketEl.textContent = `${formatKg(netPerBasket)} กก./เข่ง`;
         document.getElementById("previewPerBasketFormula").textContent =
-          `${formatKg(grossPerBasket)} − ${formatKg(tarePerBasket)} กก. (ติดลบ)`;
+          `${formatKg(grossPerBasket)} − ${formatKg(tarePerBasket)} กก. (ต่ำกว่าน้ำหนักเข่งเปล่า)`;
 
         netWeightEl.className = "calc-value error";
         netWeightEl.textContent = "0 กก.";
@@ -1087,7 +1087,7 @@
         return;
       }
 
-      const netPerBasket = hasGross ? round2(grossPerBasket - tarePerBasket) : 0;
+      const netPerBasket = Math.max(0, round2(grossPerBasket - tarePerBasket));
       const totalNetKg = round2(netPerBasket * basketsVal);
       const feedCost = round2(totalNetKg * FEED_PRICE_PER_KG);
 
