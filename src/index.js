@@ -123,19 +123,21 @@ function parseAndValidateRecord(body) {
   if (!Number.isFinite(tarePerBasketNum) || tarePerBasketNum < 0) {
     return { error: "กรุณาระบุน้ำหนักเข่งเปล่า (กก.) ให้ถูกต้อง (ต้องไม่น้อยกว่า 0)" };
   }
-  if (grossPerBasketNum < tarePerBasketNum) {
+  const gross_weight_per_basket = round2(grossPerBasketNum);
+  const gross_weight_per_basket_2 = hasGross2 ? round2(grossPerBasket2Num) : null;
+  const tare_weight_per_basket = round2(tarePerBasketNum);
+  const totalGrossPerBasket = round2(gross_weight_per_basket + (gross_weight_per_basket_2 ?? 0));
+
+  if (totalGrossPerBasket < tare_weight_per_basket) {
     return {
-      error: `น้ำหนักชั่งต่อเข่ง ช่องที่ 1 (${grossPerBasketNum} กก.) ต้องมากกว่าหรือเท่ากับน้ำหนักเข่งเปล่า ${tarePerBasketNum} กก.`,
+      error: `น้ำหนักชั่งรวมต่อเข่ง (${totalGrossPerBasket} กก.) ต้องมากกว่าหรือเท่ากับน้ำหนักเข่งเปล่า ${tare_weight_per_basket} กก.`,
     };
   }
   if (!Number.isInteger(baskets) || baskets <= 0) {
     return { error: "กรุณาระบุจำนวนเข่ง (กะบะ) เป็นจำนวนเต็มที่มากกว่า 0" };
   }
 
-  const gross_weight_per_basket = round2(grossPerBasketNum);
-  const gross_weight_per_basket_2 = hasGross2 ? round2(grossPerBasket2Num) : null;
-  const tare_weight_per_basket = round2(tarePerBasketNum);
-  const netWeightPerBasket = round2(gross_weight_per_basket - tare_weight_per_basket);
+  const netWeightPerBasket = round2(Math.max(0, totalGrossPerBasket - tare_weight_per_basket));
   const weight_kg = round2(netWeightPerBasket * baskets);
   const feed_cost_baht = round2(weight_kg * FEED_PRICE_PER_KG);
   const wage_baht = round2(baskets * WAGE_PER_BASKET);
