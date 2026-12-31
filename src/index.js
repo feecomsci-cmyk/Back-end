@@ -1,4 +1,4 @@
-const TARE_KG_PER_BASKET = 3;
+const DEFAULT_TARE_KG_PER_BASKET = 3;
 const FEED_PRICE_PER_KG = 4.5;
 const WAGE_PER_BASKET = 10;
 
@@ -27,6 +27,7 @@ async function ensureFeedRecordsTable(db) {
         record_date TEXT NOT NULL,
         factory_name TEXT NOT NULL,
         gross_weight_per_basket REAL NOT NULL DEFAULT 0,
+        tare_weight_per_basket REAL NOT NULL DEFAULT 3,
         baskets INTEGER NOT NULL,
         weight_kg REAL NOT NULL,
         feed_cost_baht REAL NOT NULL DEFAULT 0,
@@ -46,6 +47,12 @@ async function ensureFeedRecordsTable(db) {
     "gross_weight_per_basket",
     "REAL NOT NULL DEFAULT 0"
   );
+  await addColumnIfMissing(
+    db,
+    existingCols,
+    "tare_weight_per_basket",
+    `REAL NOT NULL DEFAULT ${DEFAULT_TARE_KG_PER_BASKET}`
+  );
   const addedFeedCost = await addColumnIfMissing(
     db,
     existingCols,
@@ -59,7 +66,7 @@ async function ensureFeedRecordsTable(db) {
       .prepare(
         "UPDATE feed_records SET gross_weight_per_basket = ROUND((weight_kg / baskets) + ?, 2) WHERE gross_weight_per_basket = 0 AND baskets > 0"
       )
-      .bind(TARE_KG_PER_BASKET)
+      .bind(DEFAULT_TARE_KG_PER_BASKET)
       .run();
   }
   if (addedFeedCost) {
@@ -76,9 +83,13 @@ function parseAndValidateRecord(body) {
   const recordDate = typeof body?.record_date === "string" ? body.record_date.trim() : "";
   const factoryName = typeof body?.factory_name === "string" ? body.factory_name.trim() : "";
   const grossPerBasketRaw = body?.gross_weight_per_basket;
+  const tarePerBasketRaw = body?.tare_weight_per_basket;
   const basketsRaw = body?.baskets;
 
   const grossPerBasketNum = Number(grossPerBasketRaw);
+  const hasTareInput =
+    tarePerBasketRaw !== undefined && tarePerBasketRaw !== null && tarePerBasketRaw !== "";
+  const tarePerBasketNum = hasTareInput ? Number(tarePerBasketRaw) : DEFAULT_TARE_KG_PER_BASKET;
   const baskets = Number(basketsRaw);
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(recordDate)) {
@@ -95,9 +106,12 @@ function parseAndValidateRecord(body) {
   ) {
     return { error: "กรุณาระบุน้ำหนักชั่งต่อเข่ง (กก.) ให้ถูกต้อง" };
   }
-  if (grossPerBasketNum < TARE_KG_PER_BASKET) {
+  if (!Number.isFinite(tarePerBasketNum) || tarePerBasketNum < 0) {
+    return { error: "กรุณาระบุน้ำหนักเข่งเปล่า (กก.) ให้ถูกต้อง (ต้องไม่น้อยกว่า 0)" };
+  }
+  if (grossPerBasketNum < tarePerBasketNum) {
     return {
-      error: `น้ำหนักชั่งต่อเข่ง (${grossPerBasketNum} กก.) ต้องมากกว่าหรือเท่ากับค่าเข่ง ${TARE_KG_PER_BASKET} กก.`,
+      error: `น้ำหนักชั่งต่อเข่ง (${grossPerBasketNum} กก.) ต้องมากกว่าหรือเท่ากับน้ำหนักเข่งเปล่า ${tarePerBasketNum} กก.`,
     };
   }
   if (!Number.isInteger(baskets) || baskets <= 0) {
@@ -105,7 +119,8 @@ function parseAndValidateRecord(body) {
   }
 
   const gross_weight_per_basket = round2(grossPerBasketNum);
-  const netWeightPerBasket = round2(gross_weight_per_basket - TARE_KG_PER_BASKET);
+  const tare_weight_per_basket = round2(tarePerBasketNum);
+  const netWeightPerBasket = round2(gross_weight_per_basket - tare_weight_per_basket);
   const weight_kg = round2(netWeightPerBasket * baskets);
   const feed_cost_baht = round2(weight_kg * FEED_PRICE_PER_KG);
   const wage_baht = round2(baskets * WAGE_PER_BASKET);
@@ -114,6 +129,7 @@ function parseAndValidateRecord(body) {
     record_date: recordDate,
     factory_name: factoryName,
     gross_weight_per_basket,
+    tare_weight_per_basket,
     baskets,
     weight_kg,
     feed_cost_baht,
@@ -184,6 +200,7 @@ export default {
               record_date,
               factory_name,
               gross_weight_per_basket,
+              tare_weight_per_basket,
               baskets,
               weight_kg,
               feed_cost_baht,
@@ -209,13 +226,14 @@ export default {
 
           const result = await env.DB.prepare(
             `INSERT INTO feed_records
-              (record_date, factory_name, gross_weight_per_basket, baskets, weight_kg, feed_cost_baht, wage_baht)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`
+              (record_date, factory_name, gross_weight_per_basket, tare_weight_per_basket, baskets, weight_kg, feed_cost_baht, wage_baht)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
           )
             .bind(
               parsed.record_date,
               parsed.factory_name,
               parsed.gross_weight_per_basket,
+              parsed.tare_weight_per_basket,
               parsed.baskets,
               parsed.weight_kg,
               parsed.feed_cost_baht,
@@ -253,13 +271,14 @@ export default {
 
           const result = await env.DB.prepare(
             `UPDATE feed_records
-             SET record_date = ?, factory_name = ?, gross_weight_per_basket = ?, baskets = ?, weight_kg = ?, feed_cost_baht = ?, wage_baht = ?
+             SET record_date = ?, factory_name = ?, gross_weight_per_basket = ?, tare_weight_per_basket = ?, baskets = ?, weight_kg = ?, feed_cost_baht = ?, wage_baht = ?
              WHERE id = ?`
           )
             .bind(
               parsed.record_date,
               parsed.factory_name,
               parsed.gross_weight_per_basket,
+              parsed.tare_weight_per_basket,
               parsed.baskets,
               parsed.weight_kg,
               parsed.feed_cost_baht,
